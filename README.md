@@ -1,5 +1,10 @@
 # Chatbot Using Ollama
 
+![chat preview](preview.png)
+
+Use **Find messages** to filter the current chat. **Export chat** downloads the full conversation, including messages hidden by the filter. Keep this text file private if your conversation includes personal information. The screenshot uses sample messages.
+
+
 A modern chatbot application with AI-powered conversations using local LLMs via Ollama.
 
 ## 🚀 Features

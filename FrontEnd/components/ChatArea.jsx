@@ -37,7 +37,7 @@ export default function ChatArea() {
             msg.type === "user" ? "justify-end" : "justify-start"
           }`}
         >
-          {msg.type === "ai" && <Bot className="text-white h-8 w-8" />}
+          {["ai", "assistant"].includes(msg.type) && <Bot className="text-white h-8 w-8" />}
 
           <div
             className={`max-w-[75%] px-4 py-3 text-white rounded-2xl whitespace-pre-wrap break-words ${

@@ -19,7 +19,7 @@ const firebaseConfig = {
 
 const googleProvider = new GoogleAuthProvider();
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+const configured = firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId;
+const auth = configured ? getAuth(initializeApp(firebaseConfig)) : null;
 
 export { auth, googleProvider, signInWithPopup, signOut };

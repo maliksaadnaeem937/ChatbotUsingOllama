@@ -1,3 +1,5 @@
+import os
+import re
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -26,7 +28,8 @@ app.add_middleware(
 )
 
 # ---------------- LLM ----------------
-llm = ChatOllama(model="gpt-oss:20b-cloud")
+llm = ChatOllama(model=os.getenv("OLLAMA_MODEL", "smollm2:135m"),
+                 num_predict=int(os.getenv("OLLAMA_NUM_PREDICT", "512")))
 chain = llm | StrOutputParser()
 
 # ---------------- Request Models ----------------
@@ -70,7 +73,7 @@ async def ask_llm(request: QueryRequest):
                 messages.append(AIMessage(content=msg["text"]))
 
         messages.append(HumanMessage(content=user_query))
-        ai_response = chain.invoke(messages)
+        ai_response = await chain.ainvoke(messages)
 
         # Save in DB
         new_messages = [
@@ -91,6 +94,27 @@ async def ask_llm(request: QueryRequest):
 
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
+
+def document_answer(document: str, question: str, candidate: str) -> str:
+    """Return a verbatim passage instead of presenting an unsupported paraphrase."""
+    text = " ".join(document.split())
+    quote = " ".join(candidate.split()).strip('"')
+    start = text.lower().find(quote.lower())
+    if start >= 0 and len(quote) >= 3:
+        return text[start:start + len(quote)]
+
+    lines = [line.strip() for line in document.splitlines() if line.strip()]
+    ignored = set("what when where which this that from with about does document project".split())
+    terms = set(re.findall(r"\w{3,}", question.lower())) - ignored
+    def score(line):
+        return len(terms.intersection(re.findall(r"\w+", line.lower())))
+
+    index = max(range(len(lines)), key=lambda i: score(lines[i]))
+    if not score(lines[index]) or re.search(r"first heading|project (?:name|called)|name of (?:this|the) project", question, re.I):
+        index = 0
+    excerpt = " ".join(lines[index:index + 4])[:450]
+    return "I couldn't verify a direct answer. Document excerpt\n" + excerpt
+
 
 # ---------------- Upload Document + Ask AI ----------------
 @app.post("/ask-llm-doc")
@@ -115,14 +139,12 @@ async def upload_document(
         else:
             return JSONResponse(
                 status_code=400,
-                content={"error": "Unsupported file type. Only PDF or TXT allowed."}
+                content={"error": "Unsupported file type. Only PDF, Markdown or TXT allowed."}
             )
 
         # ---------------- Fetch previous chat ----------------
         chat_doc = await db.chats.find_one({"user_id": userId})
-        db_messages = chat_doc["messages"] if chat_doc else []
 
-        # ---------------- First LLM call (document answer) ----------------
         messages = [
             SystemMessage(
                 content=(
@@ -134,36 +156,14 @@ async def upload_document(
             )
         ]
 
-        for msg in db_messages:
-            if msg["type"] == "user":
-                messages.append(HumanMessage(content=msg["text"]))
-            else:
-                messages.append(AIMessage(content=msg["text"]))
-
-        messages.append(
-            HumanMessage(
-                content=f"{userQuery}\n\nDocument content:\n{content}"
-            )
-        )
-
-        raw_ai_response = chain.invoke(messages)
-
-        # ---------------- Second LLM call (CLEAN RESPONSE) ----------------
-        clean_messages = [
-            SystemMessage(
-                content=(
-                    "You are a text cleaner. "
-                    "Convert the given text into clean plain text. "
-                    "Remove ALL HTML, markdown, emojis, bullet points, "
-                    "special symbols, and formatting. "
-                    "Do not add new information. "
-                    "Return plain text only."
-                )
-            ),
-            HumanMessage(content=raw_ai_response)
-        ]
-
-        cleaned_ai_response = chain.invoke(clean_messages)
+        if not content.strip():
+            return JSONResponse(status_code=422, content={"error": "No readable text in document."})
+        messages.append(HumanMessage(content=(
+            f"Document:\n{content}\n\nQuestion: {userQuery}\n"
+            "Copy a short exact quote from the document that answers the question. Return only the quote."
+        )))
+        candidate = (await chain.ainvoke(messages)).strip()
+        answer = document_answer(content, userQuery, candidate)
 
         # ---------------- Save in DB ----------------
         new_messages = [
@@ -173,7 +173,7 @@ async def upload_document(
             },
             {
                 "type": "assistant",
-                "text": cleaned_ai_response
+                "text": answer
             }
         ]
 
@@ -189,7 +189,7 @@ async def upload_document(
             ).model_dump()
             await db.chats.insert_one(chat_data)
 
-        return {"ai_response": cleaned_ai_response}
+        return {"ai_response": answer}
 
     except Exception as e:
         return JSONResponse(

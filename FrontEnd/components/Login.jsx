@@ -1,4 +1,5 @@
 "use client";
+import { auth } from "@/utils/firebase-config";
 import { signInWithGoogle } from "@/utils/signInWithGoogle";
 import React, { useEffect, useState } from "react";
 import { FcGoogle } from "react-icons/fc";
@@ -159,13 +160,13 @@ export default function Login() {
             </div>
           </div>
 
-          <button
+          <button disabled={!auth}
             className="w-full flex items-center justify-center gap-3 bg-white border-2 border-gray-300 rounded-xl shadow-sm py-4 px-6 hover:bg-gray-50 hover:border-gray-400 transition duration-300 group"
             onClick={handleLogin}
           >
             <FcGoogle className="text-3xl" />
             <span className="text-gray-700 font-semibold text-lg">
-              Continue with Google
+              {auth ? "Continue with Google" : "Configure Firebase to enable sign-in"}
             </span>
           </button>
 

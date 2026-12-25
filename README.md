@@ -69,13 +69,13 @@ pip install -r requirements.txt
 
 # Create .env file with your credentials
 echo MONGO_URL=your_mongodb_connection_string > .env
-echo DbName=chatbot_db >> .env
+echo DB_NAME=chatbot_db >> .env
 
 # Start Ollama service (in separate terminal)
 ollama serve
 
 # Pull a model (example)
-ollama pull llama2
+ollama pull smollm2:135m
 
 # Run the backend server
 python -m uvicorn api:app --reload
@@ -109,7 +109,7 @@ Frontend runs at: `http://localhost:3000`
 ### Backend Environment (.env)
 ```
 MONGO_URL=mongodb+srv://username:password@cluster.mongodb.net/
-DbName=chatbot_db
+DB_NAME=chatbot_db
 ```
 
 ### Frontend Environment (.env.local)
@@ -160,3 +160,7 @@ This project is created for educational purposes.
 - Verify MongoDB connection in `.env` file
 - Check browser console for frontend errors
 - Look at backend terminal for API errors
+
+For local inference run ollama pull smollm2:135m and start Ollama. Set OLLAMA_MODEL to use another installed model. OLLAMA_NUM_PREDICT defaults to 512. Set MONGO_URL and DB_NAME for MongoDB. The small default model is intended for smoke testing.
+
+Document answers use one model call. If the response cannot be located verbatim in the uploaded PDF, TXT or Markdown, the API labels a source excerpt instead. Scanned PDFs require text extraction first. The browser needs Firebase configuration for Google login. NEXT_PUBLIC_API_URL defaults to http://localhost:8000.

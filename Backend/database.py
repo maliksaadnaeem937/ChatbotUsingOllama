@@ -8,6 +8,6 @@ MONGO_URL = os.getenv("MONGO_URL")
 DB_NAME = os.getenv("DB_NAME")
 
 client = AsyncIOMotorClient(MONGO_URL)
-db = client[os.getenv("DbName")]
+db = client[DB_NAME or os.getenv("DbName") or "ollama_chat"]
 
 
